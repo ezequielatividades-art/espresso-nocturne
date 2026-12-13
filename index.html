@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espresso Nocturne — Simulador 16-Bit de Barismo Lo-Fi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-night: #120d0a;
+      --wood-dark: #231712;
+      --wood-mid: #36231a;
+      --wood-light: #4e3326;
+      --brass: #d49b4b;
+      --brass-bright: #f5c76b;
+      --cream: #f4e6d4;
+      --cream-muted: #bfa892;
+      --espresso-rich: #3b1d11;
+      --accent-green: #68b878;
+      --accent-red: #d95b5b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-night);
+      background-image:
+        radial-gradient(circle at 20% 15%, rgba(212, 155, 75, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(92, 54, 34, 0.14) 0%, transparent 50%);
+      color: var(--cream);
+      font-family: 'VT323', monospace;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-pixel-title {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .font-pixel-body {
+      font-family: 'VT323', monospace;
+    }
+
+    /* Pixel-art crisp rendering */
+    canvas.pixel-canvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Retro 16-bit panel borders */
+    .pixel-panel {
+      background: linear-gradient(180deg, #2a1b14 0%, #1e130e 100%);
+      border: 2px solid #5c3d2e;
+      box-shadow:
+        inset 0 1px 0 rgba(244, 230, 212, 0.1),
+        0 6px 18px rgba(0, 0, 0, 0.55);
+      border-radius: 10px;
+    }
+
+    .pixel-subpanel {
+      background: rgba(18, 12, 9, 0.68);
+      border: 1px solid #472e22;
+      border-radius: 8px;
+    }
+
+    .btn-pixel {
+      background: #38241b;
+      border: 2px solid #694635;
+      color: #ebd9c3;
+      border-radius: 8px;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 3px 0 #180f0b;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-pixel:hover:not(:disabled) {
+      background: #472e23;
+      border-color: #9e6d4b;
+    }
+
+    .btn-pixel:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #180f0b;
+    }
+
+    .btn-pixel:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-pixel.active {
+      background: linear-gradient(180deg, #754b29 0%, #57351b 100%);
+      border-color: #f5c76b;
+      color: #fff6e8;
+      box-shadow: 0 0 12px rgba(245, 199, 107, 0.25), 0 3px 0 #26160b;
+    }
+
+    .btn-action-gold {
+      background: linear-gradient(180deg, #c98d3c 0%, #966221 100%);
+      border: 2px solid #f7d286;
+      color: #1a1008;
+      font-weight: bold;
+      border-radius: 8px;
+      box-shadow: 0 3px 0 #4a2e0d, 0 0 14px rgba(212, 155, 75, 0.28);
+      transition: transform 0.08s ease, filter 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-action-gold:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-action-gold:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #4a2e0d;
+    }
+
+    .btn-action-gold:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-extract-start {
+      background: linear-gradient(180deg, #3c7a4c 0%, #275433 100%);
+      border: 2px solid #7ed995;
+      color: #effff3;
+      border-radius: 8px;
+      box-shadow: 0 3px 0 #132b19;
+    }
+
+    .btn-extract-stop {
+      background: linear-gradient(180deg, #b84444 0%, #822b2b 100%);
+      border: 2px solid #ff9494;
+      color: #fff0f0;
+      border-radius: 8px;
+      box-shadow: 0 3px 0 #3d1212;
+      animation: pulseStop 1s infinite alternate;
+    }
+
+    @keyframes pulseStop {
+      from { box-shadow: 0 0 6px rgba(255, 120, 120, 0.35), 0 3px 0 #3d1212; }
+      to { box-shadow: 0 0 16px rgba(255, 120, 120, 0.75), 0 3px 0 #3d1212; }
+    }
+
+    @keyframes supremeGlow {
+      0%, 100% { box-shadow: 0 0 10px rgba(245, 199, 107, 0.3); }
+      50% { box-shadow: 0 0 24px rgba(245, 199, 107, 0.75); }
+    }
+
+    .supreme-ticket {
+      border-color: #f5c76b !important;
+      background: linear-gradient(135deg, rgba(84, 55, 22, 0.85) 0%, rgba(36, 22, 13, 0.92) 100%) !important;
+      animation: supremeGlow 2.4s infinite ease-in-out;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #180f0b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #5c3d2e;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-700 selection:text-amber-100">
+
+  <!-- Top Header Bar -->
+  <header class="w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-amber-900/40">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-amber-950 border-2 border-amber-500/70 flex items-center justify-center shadow-md overflow-hidden">
+        <!-- Pixel Art Black Barista with Afro Avatar SVG -->
+        <svg viewBox="0 0 16 16" class="w-8 h-8" shape-rendering="crispEdges">
+          <!-- Afro hair -->
+          <rect x="4" y="1" width="8" height="2" fill="#171210"/>
+          <rect x="2" y="2" width="12" height="5" fill="#171210"/>
+          <rect x="3" y="2" width="2" height="1" fill="#2e2521"/>
+          <rect x="9" y="3" width="2" height="1" fill="#2e2521"/>
+          <!-- Face -->
+          <rect x="4" y="5" width="8" height="6" fill="#5c3824"/>
+          <rect x="5" y="7" width="2" height="1" fill="#140d0a"/>
+          <rect x="9" y="7" width="2" height="1" fill="#140d0a"/>
+          <rect x="7" y="9" width="2" height="1" fill="#f4e6d4"/>
+          <!-- Neck & Apron -->
+          <rect x="6" y="11" width="4" height="2" fill="#4a2c1c"/>
+          <rect x="3" y="13" width="10" height="3" fill="#3b2318"/>
+          <rect x="5" y="13" width="6" height="3" fill="#8c5828"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-pixel-title text-xs sm:text-sm md:text-base text-amber-300 tracking-wide">
+          ESPRESSO NOCTURNE
+        </h1>
+        <p class="text-base sm:text-lg text-amber-200/70 leading-none mt-0.5">
+          Turno Chuvoso • Barista & Cafeteria Artesanal 16-Bit
+        </p>
+      </div>
+    </div>
+
+    <!-- Status & Audio Controls -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <!-- Shift Progress -->
+      <div class="pixel-subpanel px-3 py-1.5 flex items-center gap-2 text-lg">
+        <span class="text-amber-300/80">Cliente:</span>
+        <span id="ui-customer-count" class="font-bold text-amber-100">1 / 7</span>
+      </div>
+
+      <!-- Reputation Hearts -->
+      <div class="pixel-subpanel px-3 py-1.5 flex items-center gap-1.5" title="Reputação do Turno">
+        <span class="text-base text-amber-300/80 mr-1 hidden sm:inline">Reputação:</span>
+        <div id="ui-hearts" class="flex items-center gap-1"></div>
+      </div>
+
+      <!-- Recipe Guide Button -->
+      <button id="btn-toggle-guide" class="btn-pixel px-3 py-1.5 text-base sm:text-lg flex items-center gap-1.5">
+        <span>📖</span>
+        <span>Guia Barista</span>
+      </button>
+
+      <!-- Lo-Fi Audio Toggle -->
+      <button id="btn-audio-toggle" class="btn-pixel px-3 py-1.5 text-base sm:text-lg flex items-center gap-1.5 border-amber-500/60">
+        <span id="audio-icon">🔇</span>
+        <span id="audio-label">Som Lo-Fi: OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Game Container -->
+  <main class="w-full max-w-7xl mx-auto px-3 sm:px-6 py-3 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT COLUMN: 16-Bit Pixel Art Scene + Order Ticket -->
+    <section class="lg:col-span-5 flex flex-col gap-3">
+      <!-- Pixel Art Canvas Viewport -->
+      <div class="pixel-panel p-2 relative overflow-hidden">
+        <div class="relative w-full aspect-[16/10] bg-[#140d09] rounded-lg overflow-hidden border border-amber-900/50">
+          <canvas id="cafe-canvas" class="pixel-canvas w-full h-full block"></canvas>
+
+          <!-- Floating Live Telemetry Overlay on Machine -->
+          <div class="absolute top-2 left-2 bg-black/75 border border-amber-700/60 rounded px-2 py-1 text-sm sm:text-base flex items-center gap-3 pointer-events-none">
+            <div>
+              <span class="text-amber-400/80">TEMP:</span>
+              <span id="hud-temp" class="text-amber-100 font-bold">93°C</span>
+            </div>
+            <div>
+              <span class="text-amber-400/80">DOSE:</span>
+              <span id="hud-dose" class="text-amber-100 font-bold">18g</span>
+            </div>
+            <div>
+              <span class="text-amber-400/80">MOAGEM:</span>
+              <span id="hud-grind" class="text-amber-100 font-bold">Fina</span>
+            </div>
+          </div>
+
+          <!-- Supreme Recovery Banner Overlay -->
+          <div id="supreme-banner" class="hidden absolute inset-x-3 bottom-3 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 border-2 border-amber-300 rounded-lg p-2.5 text-center shadow-2xl pointer-events-none">
+            <p class="font-pixel-title text-[10px] sm:text-xs text-amber-200 tracking-wider">
+              👑 EXTRAÇÃO SUPREMA ATIVADA! 👑
+            </p>
+            <p class="text-base sm:text-lg text-amber-100 mt-0.5">
+              O Espresso Perfeito anulou todos os erros anteriores do turno!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Customer Order Ticket -->
+      <div id="order-ticket-panel" class="pixel-panel p-3.5 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="customer-badge" class="text-xs uppercase tracking-wider px-2 py-0.5 rounded bg-amber-900/70 text-amber-200 border border-amber-600/40">
+                Cliente #1
+              </span>
+              <span id="supreme-order-tag" class="hidden text-xs uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500 text-stone-950 font-bold">
+                👑 Receita Suprema • Redenção
+              </span>
+            </div>
+            <h2 id="customer-name" class="text-2xl text-amber-200 font-bold mt-1 leading-tight">
+              Clara, a Ilustradora
+            </h2>
+          </div>
+          <div class="text-right">
+            <span class="text-sm text-amber-300/70 block">Pedido:</span>
+            <span id="order-drink-name" class="text-xl sm:text-2xl font-bold text-amber-300">
+              Espresso Clássico
+            </span>
+          </div>
+        </div>
+
+        <!-- Customer Dialogue Box -->
+        <div class="pixel-subpanel p-2.5 text-lg sm:text-xl text-amber-100/95 leading-snug italic">
+          "<span id="customer-dialogue">A chuva lá fora pede um espresso honesto, equilibrado e com crema avelã...</span>"
+        </div>
+
+        <!-- Order Technical Hints / Requirements Summary -->
+        <div id="order-notes" class="text-base sm:text-lg text-amber-200/80 flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Barista Technical Workstation -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      <div class="pixel-panel p-3.5 sm:p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between border-b border-amber-900/50 pb-2">
+          <h3 class="font-pixel-title text-[11px] sm:text-xs text-amber-300">
+            BANCADA DE PREPARO TÉCNICO
+          </h3>
+          <span id="step-indicator" class="text-base sm:text-lg text-amber-200/75">
+            Calibre os parâmetros e extraia
+          </span>
+        </div>
+
+        <!-- STEP 1: Ingredientes e Base (Torra, Temperatura, Complemento) -->
+        <div class="pixel-subpanel p-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-lg sm:text-xl font-bold text-amber-300">1. Grão, Água & Complemento</span>
+            <span class="text-sm text-amber-200/60">Base sensorial</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <!-- Torra -->
+            <div>
+              <label class="block text-base text-amber-200/80 mb-1">Torra do Grão:</label>
+              <div class="grid grid-cols-3 gap-1" id="group-roast">
+                <button type="button" data-val="Clara" class="btn-pixel py-1.5 px-1 text-base">Clara</button>
+                <button type="button" data-val="Média" class="btn-pixel py-1.5 px-1 text-base active">Média</button>
+                <button type="button" data-val="Escura" class="btn-pixel py-1.5 px-1 text-base">Escura</button>
+              </div>
+            </div>
+
+            <!-- Temperatura -->
+            <div>
+              <label class="block text-base text-amber-200/80 mb-1">Temp. da Água:</label>
+              <div class="grid grid-cols-3 gap-1" id="group-temp">
+                <button type="button" data-val="90" class="btn-pixel py-1.5 px-1 text-base">90°C</button>
+                <button type="button" data-val="93" class="btn-pixel py-1.5 px-1 text-base active">93°C</button>
+                <button type="button" data-val="96" class="btn-pixel py-1.5 px-1 text-base">96°C</button>
+              </div>
+            </div>
+
+            <!-- Complemento -->
+            <div>
+              <label class="block text-base text-amber-200/80 mb-1">Complemento:</label>
+              <select id="select-complement" class="w-full bg-[#38241b] border-2 border-[#694635] text-[#ebd9c3] rounded-lg px-2 py-1.5 text-base sm:text-lg focus:outline-none focus:border-amber-400">
+                <option value="Nenhum">Nenhum (Puro)</option>
+                <option value="Água Quente">Água Quente</option>
+                <option value="Leite Integral">Leite Integral</option>
+                <option value="Leite Vegetal">Leite Vegetal</option>
+                <option value="Gelo">Gelo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2 & 3: Gramagem (Dose) & Moagem (Granulometria) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Gramagem -->
+          <div class="pixel-subpanel p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-lg sm:text-xl font-bold text-amber-300">2. Gramagem (Dose)</span>
+              <span class="text-sm text-amber-200/60">Filtro</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5" id="group-dose">
+              <button type="button" data-val="14" class="btn-pixel py-2 text-lg font-bold">14g</button>
+              <button type="button" data-val="18" class="btn-pixel py-2 text-lg font-bold active">18g</button>
+              <button type="button" data-val="20" class="btn-pixel py-2 text-lg font-bold">20g</button>
+            </div>
+          </div>
+
+          <!-- Moagem -->
+          <div class="pixel-subpanel p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-lg sm:text-xl font-bold text-amber-300">3. Moagem</span>
+              <span id="grind-flow-hint" class="text-sm text-amber-200/70">Fluxo ideal</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1" id="group-grind">
+              <button type="button" data-val="Grossa" class="btn-pixel py-2 px-1 text-base">Grossa</button>
+              <button type="button" data-val="Média" class="btn-pixel py-2 px-1 text-base">Média</button>
+              <button type="button" data-val="Fina" class="btn-pixel py-2 px-1 text-base active">Fina</button>
+              <button type="button" data-val="Extrafina" class="btn-pixel py-2 px-1 text-base">Extrafina</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: Preparo do Bolo (Puck Prep) -->
+        <div class="pixel-subpanel p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-lg sm:text-xl font-bold text-amber-300">4. Preparo do Bolo (Puck Prep)</span>
+            <span id="puck-status-label" class="text-sm text-emerald-300">Nivelado sem canalização</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="group-puck">
+            <button type="button" data-val="WDT+Tamper" class="btn-pixel py-2 px-2 text-base sm:text-lg active">
+              ✨ WDT + Tamper Nivelado
+            </button>
+            <button type="button" data-val="Tamper" class="btn-pixel py-2 px-2 text-base sm:text-lg">
+              🔨 Apenas Tamper
+            </button>
+            <button type="button" data-val="Pular" class="btn-pixel py-2 px-2 text-base sm:text-lg">
+              ⚡ Pular Etapa
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 5: Extração em Tempo Real (Tempo & Proporção / Ratio) -->
+        <div class="pixel-subpanel p-3 flex flex-col gap-2.5 border-amber-600/40">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-lg sm:text-xl font-bold text-amber-300">5. Extração & Proporção (Ratio)</span>
+              <p class="text-sm sm:text-base text-amber-200/75 leading-none">
+                Inicie o fluxo e pare na janela ideal (Espresso: 27–29s | Ristretto: ~20s | Lungo: ~36s)
+              </p>
+            </div>
+            <div class="flex items-center gap-2 bg-black/70 border border-amber-700/60 rounded-lg px-3 py-1">
+              <div class="text-center pr-2 border-r border-amber-800/60">
+                <span class="block text-xs text-amber-400/80">TEMPO</span>
+                <span id="timer-display" class="text-xl sm:text-2xl font-bold text-amber-200">0.0s</span>
+              </div>
+              <div class="text-center pr-2 border-r border-amber-800/60">
+                <span class="block text-xs text-amber-400/80">XÍCARA</span>
+                <span id="yield-display" class="text-xl sm:text-2xl font-bold text-amber-200">0.0g</span>
+              </div>
+              <div class="text-center">
+                <span class="block text-xs text-amber-400/80">RATIO</span>
+                <span id="ratio-display" class="text-xl sm:text-2xl font-bold text-amber-300">1:0.0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Extraction Progress Bar & Controls -->
+          <div class="w-full h-3 bg-stone-950 rounded-full overflow-hidden border border-amber-900/70 relative">
+            <div id="extraction-bar" class="h-full w-0 bg-gradient-to-r from-amber-700 via-amber-500 to-amber-300 transition-all duration-75"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-extract-toggle" type="button" class="btn-extract-start flex-1 py-2.5 px-4 text-lg sm:text-xl font-bold tracking-wide cursor-pointer">
+              ▶ Iniciar Extração
+            </button>
+            <button id="btn-reset-shot" type="button" class="btn-pixel py-2.5 px-3 text-base sm:text-lg" title="Descartar extração e tentar novamente antes de servir">
+              ↺ Refazer Dose
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 6: Vaporização & Finalização -->
+        <div class="pixel-subpanel p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-lg sm:text-xl font-bold text-amber-300">6. Vaporização & Finalização</span>
+            <span id="milk-context-hint" class="text-sm text-amber-200/70">Para bebidas com leite</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="group-milk">
+            <button type="button" data-val="Microespuma" class="btn-pixel py-2 px-2 text-base sm:text-lg active">
+              🥛 Microespuma Sedosa (62°C)
+            </button>
+            <button type="button" data-val="Aerada" class="btn-pixel py-2 px-2 text-base sm:text-lg">
+              ☁️ Espuma Aerada Alta (65°C)
+            </button>
+            <button type="button" data-val="Queimada" class="btn-pixel py-2 px-2 text-base sm:text-lg">
+              🔥 Vapor Rápido (75°C / Bolhas)
+            </button>
+          </div>
+        </div>
+
+        <!-- DELIVER DRINK BUTTON -->
+        <button id="btn-serve-drink" type="button" disabled class="btn-action-gold w-full py-3 px-4 font-pixel-title text-xs sm:text-sm tracking-wider uppercase">
+          🔔 Servir Bebida no Balcão
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Sensory Diagnosis Feedback after each cup -->
+  <div id="modal-feedback" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="pixel-panel max-w-lg w-full p-5 flex flex-col gap-4 border-2 border-amber-500/70">
+      <div class="flex items-center justify-between border-b border-amber-800/60 pb-2.5">
+        <div>
+          <span id="fb-subtitle" class="text-sm uppercase tracking-wider text-amber-300/80">Diagnóstico Sensorial</span>
+          <h3 id="fb-title" class="font-pixel-title text-xs sm:text-sm text-amber-200 mt-1">
+            Extração Equilibrada!
+          </h3>
+        </div>
+        <div id="fb-score-badge" class="px-3 py-1 rounded-lg text-xl font-bold bg-emerald-950 border border-emerald-500 text-emerald-300">
+          100%
+        </div>
+      </div>
+
+      <!-- Supreme Recovery Callout inside Modal -->
+      <div id="fb-supreme-box" class="hidden bg-gradient-to-r from-amber-900/70 via-amber-700/50 to-amber-900/70 border-2 border-amber-300 rounded-lg p-3 text-amber-100">
+        <p class="font-pixel-title text-[10px] sm:text-xs text-amber-200 mb-1">
+          👑 RECEITA SUPREMA: O ESPRESSO PERFEITO!
+        </p>
+        <p id="fb-supreme-text" class="text-lg leading-snug">
+          Extração cravada! Todos os erros anteriores desta partida foram anulados e sua reputação foi restaurada ao máximo!
+        </p>
+      </div>
+
+      <!-- Sensory Notes & Technical Breakdown -->
+      <div class="pixel-subpanel p-3 flex flex-col gap-2 text-lg">
+        <p id="fb-sensory-desc" class="text-amber-100 leading-snug"></p>
+        <ul id="fb-details-list" class="text-base text-amber-200/85 space-y-1 border-t border-amber-900/50 pt-2 mt-1"></ul>
+      </div>
+
+      <!-- Customer Reaction -->
+      <div class="flex items-center gap-3 bg-stone-950/70 border border-amber-900/50 rounded-lg p-2.5">
+        <span id="fb-reaction-emoji" class="text-3xl">😊</span>
+        <p id="fb-customer-quote" class="text-lg text-amber-200 italic leading-snug"></p>
+      </div>
+
+      <button id="btn-next-customer" type="button" class="btn-action-gold w-full py-3 font-pixel-title text-xs tracking-wider">
+        Próximo Cliente →
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: End of Shift Summary -->
+  <div id="modal-summary" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="pixel-panel max-w-xl w-full p-5 flex flex-col gap-4 border-2 border-amber-400">
+      <div class="text-center border-b border-amber-800/60 pb-3">
+        <span id="sum-tag" class="text-sm uppercase tracking-widest text-amber-300/80">Encerramento do Turno</span>
+        <h2 id="sum-title" class="font-pixel-title text-sm sm:text-base text-amber-200 mt-1">
+          RESUMO DA NOITE NA CAFETERIA
+        </h2>
+      </div>
+
+      <!-- 3 Core Metrics Required -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="pixel-subpanel p-3 text-center">
+          <span class="block text-sm text-amber-300/80">Precisão Técnica</span>
+          <span id="sum-precision" class="text-3xl font-bold text-amber-200 mt-1 block">0%</span>
+        </div>
+        <div class="pixel-subpanel p-3 text-center">
+          <span class="block text-sm text-amber-300/80">Perfil Sensorial Médio</span>
+          <span id="sum-sensory" class="text-xl font-bold text-emerald-300 mt-1 block leading-tight">Equilibrado</span>
+        </div>
+        <div class="pixel-subpanel p-3 text-center border-amber-500/50">
+          <span class="block text-sm text-amber-300/80">Erros Revertidos (Supremo)</span>
+          <span id="sum-recovered" class="text-3xl font-bold text-amber-300 mt-1 block">0</span>
+        </div>
+      </div>
+
+      <!-- History Log -->
+      <div class="pixel-subpanel p-3 max-h-48 overflow-y-auto">
+        <h4 class="text-base font-bold text-amber-300 mb-2">Histórico de Xícaras do Turno:</h4>
+        <div id="sum-history-list" class="space-y-1.5 text-base"></div>
+      </div>
+
+      <button id="btn-restart-shift" type="button" class="btn-action-gold w-full py-3 font-pixel-title text-xs tracking-wider">
+        ☕ Iniciar Novo Turno
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Barista Recipe Guide -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
+    <div class="pixel-panel max-w-2xl w-full p-5 flex flex-col gap-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-amber-800/60 pb-2">
+        <h3 class="font-pixel-title text-xs sm:text-sm text-amber-300">
+          📖 CADERNO TÉCNICO DO BARISTA
+        </h3>
+        <button id="btn-close-guide" type="button" class="btn-pixel px-3 py-1 text-base">Fechar ✕</button>
+      </div>
+
+      <div class="bg-amber-950/60 border border-amber-400/70 rounded-lg p-3 text-base sm:text-lg">
+        <p class="font-bold text-amber-300">👑 O ESPRESSO PERFEITO (Receita Suprema & Redenção)</p>
+        <p class="text-amber-100/90 mt-1">
+          <strong>Torra:</strong> Média | <strong>Água:</strong> 93°C | <strong>Complemento:</strong> Nenhum | <strong>Dose:</strong> 18g | <strong>Moagem:</strong> Fina | <strong>Puck:</strong> WDT + Tamper | <strong>Tempo:</strong> 27.0s a 29.0s (~36g).
+          <br><span class="text-amber-300">Efeito:</span> Acertando 100% sem desvios, anula todos os erros cometidos anteriormente na partida e restaura os 5 corações!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-base">
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Espresso Clássico:</strong> Torra Média, 93°C, Puro, 18g, Moagem Fina, WDT+Tamper, 26–30s (Ratio 1:2).
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Ristretto:</strong> Torra Média/Escura, 93°C, Puro, 18g, Moagem Fina, WDT+Tamper, 18–22s (Ratio 1:1.5).
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Lungo:</strong> Torra Clara/Média, 96°C (clara) ou 93°C, Puro, 18g, Moagem Média, WDT+Tamper, 34–39s (Ratio 1:3).
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Americano:</strong> Torra Média, 93°C, Água Quente, 18g, Moagem Fina, WDT+Tamper, 26–30s.
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Macchiato:</strong> Torra Média/Escura, 93°C, Leite (Integral/Vegetal), 18g, Moagem Fina, 26–30s, Espuma Aerada ou Microespuma.
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Cortado:</strong> Torra Média, 93°C, Leite (Integral/Vegetal), 18g, Moagem Fina, 26–30s, Microespuma Sedosa (62°C).
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Cappuccino:</strong> Torra Escura/Média, 90–93°C, Leite, 18g, Moagem Fina, 26–30s, Espuma Aerada Alta (65°C).
+        </div>
+        <div class="pixel-subpanel p-2.5">
+          <strong class="text-amber-300">Flat White & Latte:</strong> Torra Média, 93°C, Leite, 18–20g (Flat White) ou 14–18g (Latte), Moagem Fina, 26–30s, Microespuma Sedosa (62°C).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. PROCEDURAL LO-FI CHILLHOP AUDIO ENGINE & ASMR BARISTA SFX (WEB AUDIO API)
+     * ============================================================================
+     * Synthesizes warm, low-pass filtered neo-soul/jazz Rhodes chords with tape
+     * wow/flutter, boom-bap muffled drums, vinyl crackle, soft window rain, and
+     * organic tactile ASMR coffee bar sound effects without external audio files.
+     */
+    class LoFiCafeAudio {
+      constructor() {
+        this.ctx = null;
+        this.isEnabled = false;
+        this.masterGain = null;
+        this.musicFilter = null;
+        this.rainGain = null;
+        this.loopTimer = null;
+        this.stepIndex = 0;
+        this.pumpOsc = null;
+        this.pumpGain = null;
+        this.dripInterval = null;
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContext();
+
+        // Master output with gentle warm compression
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.0;
+
+        const compressor = this.ctx.createDynamicsCompressor();
+        compressor.threshold.value = -18;
+        compressor.knee.value = 20;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.02;
+        compressor.release.value = 0.25;
+
+        this.masterGain.connect(compressor);
+        compressor.connect(this.ctx.destination);
+
+        // Warm Lo-Fi Low-Pass Filter for music bus
+        this.musicFilter = this.ctx.createBiquadFilter();
+        this.musicFilter.type = 'lowpass';
+        this.musicFilter.frequency.value = 1450;
+        this.musicFilter.Q.value = 0.8;
+        this.musicFilter.connect(this.masterGain);
+
+        this.startRainAndVinylLoop();
+        this.startMusicSequencer();
+      }
+
+      toggle() {
+        if (!this.ctx) {
+          this.init();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        this.isEnabled = !this.isEnabled;
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(this.isEnabled ? 0.65 : 0.0, now, 0.15);
+        return this.isEnabled;
+      }
+
+      ensureActiveOnInteraction() {
+        if (!this.ctx) {
+          this.init();
+          this.isEnabled = true;
+          this.masterGain.gain.setTargetAtTime(0.65, this.ctx.currentTime, 0.25);
+          return true;
+        }
+        if (this.ctx.state === 'suspended' && this.isEnabled) {
+          this.ctx.resume();
+        }
+        return this.isEnabled;
+      }
+
+      // Continuous soft rain patter + subtle vinyl crackle
+      startRainAndVinylLoop() {
+        const bufferSize = this.ctx.sampleRate * 4;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        // Pink-ish noise for rain + occasional tiny vinyl dust pops
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          let sample = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.03;
+          b6 = white * 0.115926;
+
+          // Subtle vinyl crackle impulse
+          if (Math.random() < 0.00045) {
+            sample += (Math.random() * 2 - 1) * 0.16;
+          }
+          data[i] = sample;
+        }
+
+        const noiseSource = this.ctx.createBufferSource();
+        noiseSource.buffer = buffer;
+        noiseSource.loop = true;
+
+        const rainFilter = this.ctx.createBiquadFilter();
+        rainFilter.type = 'lowpass';
+        rainFilter.frequency.value = 950;
+
+        this.rainGain = this.ctx.createGain();
+        this.rainGain.gain.value = 0.36;
+
+        noiseSource.connect(rainFilter);
+        rainFilter.connect(this.rainGain);
+        this.rainGain.connect(this.masterGain);
+        noiseSource.start();
+      }
+
+      // Melancholic Lo-Fi Chillhop Chord & Boom-Bap Sequencer (~76 BPM)
+      startMusicSequencer() {
+        // Neo-soul melancholic progression: Dm9 -> G13 -> Cmaj9 -> A7(#9)
+        const chords = [
+          [146.83, 174.61, 220.00, 261.63, 329.63], // Dm9
+          [98.00,  174.61, 220.00, 246.94, 329.63], // G13
+          [130.81, 164.81, 196.00, 246.94, 293.66], // Cmaj9
+          [110.00, 164.81, 196.00, 261.63, 311.13]  // A7alt
+        ];
+
+        const sixteenthMs = (60 / 76 / 4) * 1000;
+
+        this.loopTimer = setInterval(() => {
+          if (!this.isEnabled || !this.ctx || this.ctx.state !== 'running') return;
+
+          const step = this.stepIndex % 64;
+          const bar = Math.floor(step / 16);
+          const barStep = step % 16;
+
+          // Play warm Rhodes chord on beat 1 (and syncopated beat 3.5)
+          if (barStep === 0) {
+            this.playRhodesChord(chords[bar], 2.7, 0.13);
+          } else if (barStep === 10 && (bar === 1 || bar === 3)) {
+            this.playRhodesChord(chords[bar], 1.1, 0.08);
+          }
+
+          // Muffled Boom-Bap Drums (Kick on 0, 7, 10; Snare on 4, 12; Soft Hat every 2)
+          if (barStep === 0 || barStep === 7 || barStep === 10) {
+            this.playLoFiKick();
+          }
+          if (barStep === 4 || barStep === 12) {
+            this.playLoFiSnare();
+          }
+          if (barStep % 2 === 0) {
+            this.playLoFiHat(barStep % 4 === 2 ? 0.024 : 0.013);
+          }
+
+          this.stepIndex++;
+        }, sixteenthMs);
+      }
+
+      playRhodesChord(freqs, duration, volume) {
+        const now = this.ctx.currentTime;
+        // Tape cassette wow & flutter LFO
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        lfo.frequency.value = 1.4;
+        lfoGain.gain.value = 1.8; // subtle pitch warble in Hz
+        lfo.connect(lfoGain);
+        lfo.start(now);
+        lfo.stop(now + duration + 0.3);
+
+        freqs.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const subOsc = this.ctx.createOscillator();
+          const noteGain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          subOsc.type = 'triangle';
+          // Slight detune for vintage warmth
+          const detune = (idx % 2 === 0 ? 1 : -1) * 0.4;
+          osc.frequency.setValueAtTime(freq + detune, now);
+          subOsc.frequency.setValueAtTime((freq + detune) * 2, now);
+
+          lfoGain.connect(osc.frequency);
+
+          const subGain = this.ctx.createGain();
+          subGain.gain.value = 0.12;
+
+          // Gentle strum stagger
+          const startTime = now + idx * 0.025;
+          noteGain.gain.setValueAtTime(0.0001, startTime);
+          noteGain.gain.linearRampToValueAtTime(volume / freqs.length, startTime + 0.08);
+          noteGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+          osc.connect(noteGain);
+          subOsc.connect(subGain);
+          subGain.connect(noteGain);
+          noteGain.connect(this.musicFilter);
+
+          osc.start(startTime);
+          subOsc.start(startTime);
+          osc.stop(startTime + duration + 0.1);
+          subOsc.stop(startTime + duration + 0.1);
+        });
+      }
+
+      playLoFiKick() {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(105, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        osc.connect(gain);
+        gain.connect(this.musicFilter);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      playLoFiSnare() {
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.16;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.05));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1100;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.musicFilter);
+        noise.start(now);
+      }
+
+      playLoFiHat(vol) {
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.045;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.015));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 2800;
+        filter.Q.value = 1.5;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.musicFilter);
+        noise.start(now);
+      }
+
+      // === TACTILE ASMR BARISTA SOUND EFFECTS ===
+
+      // 1. Grinder: low-pass rhythmic bean crunching
+      playGrind() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = 0.55;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+          const pulse = 0.6 + 0.4 * Math.sin((i / this.ctx.sampleRate) * Math.PI * 36);
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * pulse * env;
+        }
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 520;
+
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.35;
+
+        src.connect(lp);
+        lp.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(now);
+      }
+
+      // 2. Puck Prep: WDT metallic clicks + muffled rubber mat tamper thud
+      playPuckPrep(type) {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (type === 'WDT+Tamper') {
+          // 4 delicate WDT needle clicks
+          for (let i = 0; i < 4; i++) {
+            const t = now + i * 0.065;
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1400 + i * 110, t);
+            osc.frequency.exponentialRampToValueAtTime(480, t + 0.03);
+            g.gain.setValueAtTime(0.08, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start(t);
+            osc.stop(t + 0.04);
+          }
+        }
+
+        if (type !== 'Pular') {
+          // Muffled rubber tamper thud
+          const thudTime = type === 'WDT+Tamper' ? now + 0.3 : now + 0.04;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(125, thudTime);
+          osc.frequency.exponentialRampToValueAtTime(44, thudTime + 0.14);
+
+          gain.gain.setValueAtTime(0.42, thudTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.18);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(thudTime);
+          osc.stop(thudTime + 0.2);
+        }
+      }
+
+      // 3. Extraction Pump + warm ceramic liquid drips
+      startExtractionSound() {
+        if (!this.isEnabled || !this.ctx) return;
+        this.stopExtractionSound();
+        const now = this.ctx.currentTime;
+
+        // Soft low vibration pump hum
+        this.pumpOsc = this.ctx.createOscillator();
+        const pumpSub = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        this.pumpGain = this.ctx.createGain();
+
+        this.pumpOsc.type = 'sawtooth';
+        this.pumpOsc.frequency.value = 60;
+        pumpSub.type = 'sine';
+        pumpSub.frequency.value = 120;
+
+        lp.type = 'lowpass';
+        lp.frequency.value = 190;
+
+        this.pumpGain.gain.setValueAtTime(0.001, now);
+        this.pumpGain.gain.linearRampToValueAtTime(0.16, now + 0.25);
+
+        this.pumpOsc.connect(lp);
+        pumpSub.connect(lp);
+        lp.connect(this.pumpGain);
+        this.pumpGain.connect(this.masterGain);
+
+        this.pumpOsc.start(now);
+        pumpSub.start(now);
+        this.pumpOsc._sub = pumpSub;
+
+        // Warm liquid drips filling ceramic cup
+        this.dripInterval = setInterval(() => {
+          if (!this.isEnabled || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          const dripOsc = this.ctx.createOscillator();
+          const dripGain = this.ctx.createGain();
+          dripOsc.type = 'sine';
+          const baseFreq = 320 + Math.random() * 140;
+          dripOsc.frequency.setValueAtTime(baseFreq, t);
+          dripOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, t + 0.06);
+          dripGain.gain.setValueAtTime(0.045, t);
+          dripGain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+          dripOsc.connect(dripGain);
+          dripGain.connect(this.masterGain);
+          dripOsc.start(t);
+          dripOsc.stop(t + 0.075);
+        }, 170);
+      }
+
+      stopExtractionSound() {
+        if (this.dripInterval) {
+          clearInterval(this.dripInterval);
+          this.dripInterval = null;
+        }
+        if (this.pumpOsc && this.ctx) {
+          try {
+            const now = this.ctx.currentTime;
+            this.pumpGain.gain.setTargetAtTime(0.0001, now, 0.06);
+            this.pumpOsc.stop(now + 0.12);
+            if (this.pumpOsc._sub) this.pumpOsc._sub.stop(now + 0.12);
+          } catch (e) {}
+          this.pumpOsc = null;
+        }
+      }
+
+      // 4. Milk Steaming: Velvet filtered pink noise (never shrill)
+      playSteam() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = 0.65;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (b0 + b1 + b2) * env;
+        }
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1150;
+
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.34;
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(now);
+      }
+
+      // 5. Vintage Brass Service Bell
+      playBell() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [1174.66, 2349.32, 3520.0]; // D6 warm brass harmonics
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 2200;
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+
+          const amp = idx === 0 ? 0.16 : 0.05 / idx;
+          gain.gain.setValueAtTime(amp, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.95 - idx * 0.2);
+
+          osc.connect(lp);
+          lp.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 1.0);
+        });
+      }
+
+      // Subtle tactile switch click for roast/temp/dose selectors
+      playSwitchClick() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.03);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }
+
+      // 6. Muffled Low Rhodes Chord on Error
+      playError() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [110.0, 130.81, 155.56, 196.0]; // Am7b5 low muffled voicing
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 620;
+        lp.connect(this.masterGain);
+
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.03);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.96, now + 0.65);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.03);
+          gain.gain.linearRampToValueAtTime(0.09, now + idx * 0.03 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+
+          osc.connect(gain);
+          gain.connect(lp);
+          osc.start(now + idx * 0.03);
+          osc.stop(now + 0.75);
+        });
+      }
+
+      // 7. Warm Rhodes Arpeggio & Golden Shimmer on Supreme Espresso Recovery
+      playSupremeRecovery() {
+        if (!this.isEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Lush Fmaj9 -> Cmaj9 Rhodes arpeggio
+        const notes = [261.63, 329.63, 392.00, 493.88, 587.33, 659.25, 783.99];
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1900;
+        lp.connect(this.masterGain);
+
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.09;
+          const osc = this.ctx.createOscillator();
+          const shimmer = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const shimmerGain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          shimmer.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          shimmer.frequency.setValueAtTime(freq * 2, start);
+
+          shimmerGain.gain.value = 0.08;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.14, start + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.45);
+
+          osc.connect(gain);
+          shimmer.connect(shimmerGain);
+          shimmerGain.connect(gain);
+          gain.connect(lp);
+
+          osc.start(start);
+          shimmer.start(start);
+          osc.stop(start + 1.5);
+          shimmer.stop(start + 1.5);
+        });
+      }
+    }
+
+    const audio = new LoFiCafeAudio();
+
+    /**
+     * ============================================================================
+     * 2. MENU RECIPES & CUSTOMER ROSTER
+     * ============================================================================
+     */
+    const MENU_RECIPES = {
+      'Espresso Clássico': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Nenhum'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: false,
+        milkModes: [],
+        isSupreme: false,
+        hint: 'Torra Média • 93°C • Puro • 18g • Moagem Fina • WDT+Tamper • 26–30s'
+      },
+      'Ristretto': {
+        roasts: ['Média', 'Escura'],
+        temps: [93],
+        complements: ['Nenhum'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 18.0,
+        maxTime: 22.0,
+        usesMilk: false,
+        milkModes: [],
+        isSupreme: false,
+        hint: 'Torra Média/Escura • 93°C • Puro • 18g • Moagem Fina • 18–22s (1:1.5)'
+      },
+      'Lungo': {
+        roasts: ['Clara', 'Média'],
+        temps: [93, 96],
+        complements: ['Nenhum'],
+        doses: [18],
+        grinds: ['Média'],
+        minTime: 34.0,
+        maxTime: 39.0,
+        usesMilk: false,
+        milkModes: [],
+        isSupreme: false,
+        hint: 'Torra Clara/Média • 93–96°C • Puro • 18g • Moagem Média • 34–39s (1:3)'
+      },
+      'Americano': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Água Quente'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: false,
+        milkModes: [],
+        isSupreme: false,
+        hint: 'Torra Média • 93°C • Água Quente • 18g • Moagem Fina • 26–30s'
+      },
+      'Macchiato': {
+        roasts: ['Média', 'Escura'],
+        temps: [93],
+        complements: ['Leite Integral', 'Leite Vegetal'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: true,
+        milkModes: ['Aerada', 'Microespuma'],
+        isSupreme: false,
+        hint: 'Torra Média/Escura • 93°C • Leite • 18g • Fina • 26–30s • Espuma'
+      },
+      'Cortado': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Leite Integral', 'Leite Vegetal'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: true,
+        milkModes: ['Microespuma'],
+        isSupreme: false,
+        hint: 'Torra Média • 93°C • Leite • 18g • Fina • 26–30s • Microespuma (62°C)'
+      },
+      'Cappuccino': {
+        roasts: ['Escura', 'Média'],
+        temps: [90, 93],
+        complements: ['Leite Integral', 'Leite Vegetal'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: true,
+        milkModes: ['Aerada'],
+        isSupreme: false,
+        hint: 'Torra Escura/Média • 90–93°C • Leite • 18g • Fina • 26–30s • Espuma Aerada'
+      },
+      'Flat White': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Leite Integral', 'Leite Vegetal'],
+        doses: [18, 20],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: true,
+        milkModes: ['Microespuma'],
+        isSupreme: false,
+        hint: 'Torra Média • 93°C • Leite • 18–20g • Fina • 26–30s • Microespuma'
+      },
+      'Latte': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Leite Integral', 'Leite Vegetal'],
+        doses: [14, 18],
+        grinds: ['Fina'],
+        minTime: 26.0,
+        maxTime: 30.0,
+        usesMilk: true,
+        milkModes: ['Microespuma'],
+        isSupreme: false,
+        hint: 'Torra Média • 93°C • Leite • 14–18g • Fina • 26–30s • Microespuma'
+      },
+      'O Espresso Perfeito': {
+        roasts: ['Média'],
+        temps: [93],
+        complements: ['Nenhum'],
+        doses: [18],
+        grinds: ['Fina'],
+        minTime: 27.0,
+        maxTime: 29.0,
+        usesMilk: false,
+        milkModes: [],
+        isSupreme: true,
+        hint: '👑 Torra Média • 93°C • Puro • 18g • Fina • WDT+Tamper • 27.0–29.0s'
+      }
+    };
+
+    const CUSTOMER_ROSTER = [
+      {
+        name: 'Clara, a Ilustradora',
+        hairColor: '#5c2c24',
+        coatColor: '#3b596b',
+        skinColor: '#f2c6a5',
+        glasses: true,
+        drink: 'Espresso Clássico',
+        dialogue: 'Passei horas desenhando sob essa chuva. Preciso de um Espresso Clássico equilibrado, com crema avelã.'
+      },
+      {
+        name: 'Henrique, o Escritor Noturno',
+        hairColor: '#2e221d',
+        coatColor: '#4a3c31',
+        skinColor: '#e0ac84',
+        glasses: true,
+        drink: 'Americano',
+        dialogue: 'Quero algo limpo e reconfortante para continuar escrevendo: um Americano bem extraído diluído em água quente.'
+      },
+      {
+        name: 'Mateus, o Músico de Jazz',
+        hairColor: '#1f1a18',
+        coatColor: '#6b442a',
+        skinColor: '#9c6644',
+        glasses: false,
+        drink: 'Cortado',
+        dialogue: 'Antes do último set da noite, quero um Cortado: partes iguais de espresso doce e microespuma sedosa.'
+      },
+      {
+        name: 'Helena, a Crítica de Café',
+        hairColor: '#c98a4b',
+        coatColor: '#7a2e3b',
+        skinColor: '#f5d2b8',
+        glasses: true,
+        drink: 'O Espresso Perfeito',
+        dialogue: 'Ouvi dizer que você domina a extração suprema. Me surpreenda com O Espresso Perfeito — sem nenhum desvio!'
+      },
+      {
+        name: 'Dona Rosa, a Livreiro',
+        hairColor: '#b5b0ab',
+        coatColor: '#6e3b4e',
+        skinColor: '#d99e77',
+        glasses: true,
+        drink: 'Cappuccino',
+        dialogue: 'Adoro o contraste clássico de um Cappuccino encorpado com aquela espuma aerada alta e cremosa.'
+      },
+      {
+        name: 'Arthur, o Relojoeiro',
+        hairColor: '#9e9b98',
+        coatColor: '#3d4a3a',
+        skinColor: '#e6b898',
+        glasses: true,
+        drink: 'Ristretto',
+        dialogue: 'Gosto de precisão e intensidade. Me prepare um Ristretto curto, denso e xaroposo.'
+      },
+      {
+        name: 'Camila, a Fotógrafa',
+        hairColor: '#1c1715',
+        coatColor: '#354f52',
+        skinColor: '#8d5536',
+        glasses: false,
+        drink: 'Macchiato',
+        dialogue: 'Só uma dose intensa marcada com um toque aveludado de espuma de leite. Um Macchiato tradicional, por favor.'
+      },
+      {
+        name: 'Sofia, a Editora Noturna',
+        hairColor: '#2c1e2e',
+        coatColor: '#4f3a65',
+        skinColor: '#d99b72',
+        glasses: false,
+        drink: 'Flat White',
+        dialogue: 'Ainda tenho três capítulos para revisar. Um Flat White aveludado com microespuma sedosa vai salvar minha noite.'
+      },
+      {
+        name: 'Rafael, o Estudante de Cinema',
+        hairColor: '#3a2618',
+        coatColor: '#524135',
+        skinColor: '#f0c4a0',
+        glasses: false,
+        drink: 'Latte',
+        dialogue: 'Madrugada longa editando cenas... me vê um Latte bem cremoso e suave com microespuma sedosa.'
+      },
+      {
+        name: 'Lucas, o Arquiteto',
+        hairColor: '#3d281c',
+        coatColor: '#2d3b45',
+        skinColor: '#f0c09c',
+        glasses: false,
+        drink: 'Lungo',
+        dialogue: 'Sem pressa hoje. Quero apreciar notas florais em um Lungo bem extraído, com moagem um pouco mais aberta.'
+      },
+      {
+        name: 'Beatriz, a Viajante da Meia-Noite',
+        hairColor: '#47251d',
+        coatColor: '#8c5828',
+        skinColor: '#b87a56',
+        glasses: false,
+        drink: 'O Espresso Perfeito',
+        dialogue: 'Meu trem só parte ao amanhecer. Me sirva O Espresso Perfeito — aquela xícara capaz de redimir qualquer noite difícil.'
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 3. GAME STATE & EXTRACTION PHYSICS ENGINE
+     * ============================================================================
+     */
+    const state = {
+      customerIdx: 0,
+      reputation: 5,
+      maxReputation: 5,
+      errorsAccumulated: 0,
+      errorsRecoveredTotal: 0,
+      history: [],
+      // Barista workstation parameters
+      roast: 'Média',
+      temp: 93,
+      complement: 'Nenhum',
+      dose: 18,
+      grind: 'Fina',
+      puckPrep: 'WDT+Tamper',
+      milkMode: 'Microespuma',
+      // Live extraction state
+      isExtracting: false,
+      extractionTime: 0,
+      extractedWeight: 0,
+      hasExtracted: false,
+      extractionTimerId: null,
+      // Pixel animation flags
+      customerMood: 'neutral', // 'neutral' | 'happy' | 'sad'
+      tampAnimTimer: 0,
+      portafilterLockAnim: 1,
+      steamAnimTimer: 0,
+      supremeParticles: [],
+      supremeBannerTimer: 0
+    };
+
+    // Flow rate in g/sec based on grind, roast, and puck prep
+    function getFlowRate() {
+      let baseRate = 1.28; // Fina: ~36g in 28.1s
+      if (state.grind === 'Grossa') baseRate = 2.65;
+      else if (state.grind === 'Média') baseRate = 1.62; // ~54g in 33.3s / ~56g in 35s
+      else if (state.grind === 'Extrafina') baseRate = 0.72;
+
+      if (state.roast === 'Escura') baseRate *= 1.07;
+      if (state.roast === 'Clara') baseRate *= 0.94;
+      if (state.puckPrep === 'Pular') baseRate *= 1.22; // channeling causes fast uneven gushing
+      return baseRate;
+    }
+
+    /**
+     * ============================================================================
+     * 4. 16-BIT PIXEL ART CANVAS ENGINE (320 x 200 Internal Resolution)
+     * ============================================================================
+     */
+    const canvas = document.getElementById('cafe-canvas');
+    const ctx = canvas.getContext('2d');
+    const PIXEL_W = 320;
+    const PIXEL_H = 200;
+    canvas.width = PIXEL_W;
+    canvas.height = PIXEL_H;
+
+    // Raindrops array for window animation
+    const raindrops = Array.from({ length: 48 }, () => ({
+      x: Math.random() * 140 + 10,
+      y: Math.random() * 110 + 14,
+      speed: 1.8 + Math.random() * 1.6,
+      len: 4 + Math.floor(Math.random() * 4)
+    }));
+
+    // Steam particles rising from cup
+    const steamWisps = Array.from({ length: 10 }, (_, i) => ({
+      x: 158 + (i % 3) * 3,
+      y: 146 - i * 4,
+      phase: i * 0.7,
+      alpha: 0.5
+    }));
+
+    function drawPixelRect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function spawnSupremeParticles() {
+      state.supremeParticles = Array.from({ length: 55 }, () => ({
+        x: 145 + Math.random() * 35,
+        y: 150 + Math.random() * 15,
+        vx: (Math.random() - 0.5) * 1.6,
+        vy: -0.6 - Math.random() * 1.8,
+        size: Math.random() > 0.4 ? 2 : 3,
+        life: 1.0,
+        color: Math.random() > 0.35 ? '#f5c76b' : '#fff3c4'
+      }));
+    }
+
+    function renderPixelScene(timestamp) {
+      const t = timestamp * 0.001;
+
+      // 1. Cozy Warm Dark Wood Wall Background
+      drawPixelRect(0, 0, PIXEL_W, PIXEL_H, '#1b110c');
+      // Subtle vertical wood planks
+      for (let x = 0; x < PIXEL_W; x += 16) {
+        drawPixelRect(x, 0, 1, 162, '#140c08');
+        drawPixelRect(x + 1, 0, 1, 162, '#241711');
+      }
+
+      // 2. Rainy Midnight Window (Left Side)
+      drawPixelRect(12, 16, 118, 96, '#3d261b'); // outer frame
+      drawPixelRect(16, 20, 110, 88, '#0c1322'); // night sky glass
+
+      // Distant city bokeh lights through rain
+      drawPixelRect(28, 72, 14, 36, '#141e33');
+      drawPixelRect(46, 62, 18, 46, '#18243d');
+      drawPixelRect(72, 76, 22, 32, '#131c30');
+      drawPixelRect(98, 56, 20, 52, '#1a2742');
+      // Warm window bokeh dots
+      drawPixelRect(33, 80, 2, 2, '#d49b4b');
+      drawPixelRect(52, 70, 2, 2, '#e0a958');
+      drawPixelRect(56, 86, 2, 2, '#8ab4f8');
+      drawPixelRect(104, 66, 2, 2, '#f5c76b');
+      drawPixelRect(110, 82, 2, 2, '#d49b4b');
+
+      // Diagonal Raindrops inside window clip
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(16, 20, 110, 88);
+      ctx.clip();
+      raindrops.forEach((drop) => {
+        drop.x -= drop.speed * 0.45;
+        drop.y += drop.speed;
+        if (drop.y > 108) {
+          drop.y = 18;
+          drop.x = 20 + Math.random() * 115;
+        }
+        if (drop.x < 14) drop.x += 112;
+        ctx.fillStyle = 'rgba(165, 202, 242, 0.45)';
+        for (let i = 0; i < drop.len; i++) {
+          ctx.fillRect(Math.round(drop.x - i * 0.4), Math.round(drop.y + i), 1, 1);
+        }
+      });
+      ctx.restore();
+
+      // Window Mullions (Crossbars)
+      drawPixelRect(69, 20, 4, 88, '#3d261b');
+      drawPixelRect(16, 62, 110, 4, '#3d261b');
+      drawPixelRect(10, 110, 122, 5, '#4e3326'); // sill
+
+      // 2.5 PROTAGONIST BARISTA (Negro de Afro) behind the counter on the left
+      const loFiGroove = Math.sin(t * 2.53) * 1.2; // synced to ~76 BPM lo-fi beat
+      const bx = 42;
+      const by = 86 + loFiGroove;
+
+      // Voluminous 16-bit Afro Hair (back & crown silhouette)
+      drawPixelRect(bx - 4, by - 4, 28, 16, '#14100e');
+      drawPixelRect(bx - 6, by, 32, 12, '#14100e');
+      drawPixelRect(bx - 2, by - 6, 24, 4, '#14100e');
+      // Curly afro texture highlights
+      drawPixelRect(bx - 1, by - 3, 3, 2, '#2b221e');
+      drawPixelRect(bx + 7, by - 4, 4, 2, '#2b221e');
+      drawPixelRect(bx + 15, by - 2, 3, 2, '#2b221e');
+      drawPixelRect(bx - 4, by + 3, 2, 3, '#241c18');
+      drawPixelRect(bx + 21, by + 2, 2, 3, '#241c18');
+
+      // Barista Head & Warm Dark Skin Shading
+      drawPixelRect(bx + 1, by + 6, 18, 18, '#5c3824');
+      drawPixelRect(bx + 1, by + 6, 3, 18, '#472a1a'); // warm left shadow
+      drawPixelRect(bx + 14, by + 8, 3, 6, '#6e442d'); // subtle cheek highlight
+      // Ear
+      drawPixelRect(bx - 1, by + 13, 2, 4, '#472a1a');
+
+      // Eyes & Expression (focused during extraction, proud smile on success)
+      if (state.isExtracting) {
+        // Focused gaze toward the espresso machine
+        drawPixelRect(bx + 7, by + 13, 2, 2, '#120b08');
+        drawPixelRect(bx + 14, by + 13, 2, 2, '#120b08');
+        drawPixelRect(bx + 9, by + 19, 5, 1, '#3b2114');
+      } else if (state.customerMood === 'happy') {
+        // Joyful eyes & bright smile
+        drawPixelRect(bx + 6, by + 13, 3, 1, '#120b08');
+        drawPixelRect(bx + 13, by + 13, 3, 1, '#120b08');
+        drawPixelRect(bx + 8, by + 18, 7, 2, '#f4e6d4');
+      } else {
+        // Calm, welcoming lo-fi expression
+        drawPixelRect(bx + 6, by + 13, 2, 3, '#120b08');
+        drawPixelRect(bx + 13, by + 13, 2, 3, '#120b08');
+        drawPixelRect(bx + 8, by + 19, 6, 1, '#f4e6d4');
+      }
+
+      // Neck & Shirt Collar
+      drawPixelRect(bx + 6, by + 24, 8, 5, '#4a2c1c');
+      drawPixelRect(bx - 6, by + 29, 32, 43, '#e3d0ba'); // warm cream rolled-sleeve shirt
+
+      // Classic Barista Canvas Apron + Brass Strap Hardware
+      drawPixelRect(bx - 2, by + 31, 24, 41, '#3b2318');
+      drawPixelRect(bx + 1, by + 29, 3, 8, '#6e4733');
+      drawPixelRect(bx + 16, by + 29, 3, 8, '#6e4733');
+      drawPixelRect(bx + 1, by + 35, 3, 2, '#d49b4b');
+      drawPixelRect(bx + 16, by + 35, 3, 2, '#d49b4b');
+      // Apron chest pocket with WDT tool / thermometer pen
+      drawPixelRect(bx + 4, by + 43, 8, 7, '#2b1810');
+      drawPixelRect(bx + 6, by + 40, 1, 3, '#d49b4b');
+
+      // Animated Barista Arm operating the machine / tamping
+      if (state.isExtracting || state.tampAnimTimer > 0) {
+        drawPixelRect(bx + 20, by + 34, 24, 5, '#5c3824');
+        drawPixelRect(bx + 20, by + 33, 8, 7, '#e3d0ba'); // sleeve cuff
+      } else {
+        drawPixelRect(bx + 20, by + 34, 6, 18, '#5c3824');
+        drawPixelRect(bx + 20, by + 33, 6, 6, '#e3d0ba');
+      }
+
+      // 3. Wooden Coffee Shelf & Jars (Top Right)
+      drawPixelRect(212, 36, 96, 4, '#4e3326');
+      drawPixelRect(214, 40, 92, 2, '#2a1a12');
+      // Bean canisters & V60 server
+      drawPixelRect(220, 22, 12, 14, '#8c5828');
+      drawPixelRect(222, 20, 8, 2, '#d49b4b');
+      drawPixelRect(236, 24, 12, 12, '#5c3d2e');
+      drawPixelRect(238, 22, 8, 2, '#f4e6d4');
+      // Small potted pixel plant
+      drawPixelRect(256, 28, 10, 8, '#9e4c36');
+      drawPixelRect(258, 23, 2, 5, '#599c65');
+      drawPixelRect(261, 21, 2, 7, '#68b878');
+      drawPixelRect(264, 24, 2, 4, '#4a8555');
+
+      // 4. Hanging Warm Pendant Lamps
+      [72, 255].forEach((lx, i) => {
+        const sway = Math.sin(t * 1.2 + i) * 1;
+        drawPixelRect(lx + sway, 0, 1, 12, '#0d0806');
+        drawPixelRect(lx - 5 + sway, 12, 11, 3, '#b87d35');
+        drawPixelRect(lx - 7 + sway, 15, 15, 3, '#d49b4b');
+        drawPixelRect(lx - 3 + sway, 18, 7, 2, '#fff1bd');
+        // Warm glow cone
+        ctx.fillStyle = 'rgba(245, 199, 107, 0.06)';
+        ctx.beginPath();
+        ctx.moveTo(lx - 6 + sway, 18);
+        ctx.lineTo(lx + 6 + sway, 18);
+        ctx.lineTo(lx + 38, 155);
+        ctx.lineTo(lx - 38, 155);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // 5. Customer Portrait sitting/standing at the right side of the bar
+      const customer = CUSTOMER_ROSTER[state.customerIdx] || CUSTOMER_ROSTER[0];
+      const bob = Math.sin(t * 2.2) * 1;
+      const cx = 258;
+      const cy = 94 + bob;
+
+      // Shoulders / Coat
+      drawPixelRect(cx - 14, cy + 28, 36, 38, customer.coatColor);
+      drawPixelRect(cx - 8, cy + 28, 24, 38, 'rgba(0,0,0,0.15)');
+      // Neck
+      drawPixelRect(cx + 1, cy + 22, 6, 7, customer.skinColor);
+      // Head
+      drawPixelRect(cx - 6, cy + 4, 20, 20, customer.skinColor);
+      // Hair back & top
+      drawPixelRect(cx - 8, cy, 24, 7, customer.hairColor);
+      drawPixelRect(cx - 8, cy + 4, 4, 14, customer.hairColor);
+      drawPixelRect(cx + 12, cy + 4, 4, 10, customer.hairColor);
+
+      // Eyes & Expression
+      if (state.customerMood === 'happy') {
+        // Happy curved eyes
+        drawPixelRect(cx - 2, cy + 12, 3, 1, '#1a1008');
+        drawPixelRect(cx + 6, cy + 12, 3, 1, '#1a1008');
+        // Warm smile
+        drawPixelRect(cx + 1, cy + 18, 6, 1, '#8c3b3b');
+        drawPixelRect(cx, cy + 17, 1, 1, '#8c3b3b');
+        drawPixelRect(cx + 7, cy + 17, 1, 1, '#8c3b3b');
+      } else if (state.customerMood === 'sad') {
+        // Disappointed eyes & frown
+        drawPixelRect(cx - 2, cy + 13, 3, 2, '#1a1008');
+        drawPixelRect(cx + 6, cy + 13, 3, 2, '#1a1008');
+        drawPixelRect(cx + 1, cy + 19, 6, 1, '#5c2c2c');
+        drawPixelRect(cx, cy + 20, 1, 1, '#5c2c2c');
+        drawPixelRect(cx + 7, cy + 20, 1, 1, '#5c2c2c');
+      } else {
+        // Neutral attentive look
+        drawPixelRect(cx - 2, cy + 12, 2, 3, '#1a1008');
+        drawPixelRect(cx + 6, cy + 12, 2, 3, '#1a1008');
+        drawPixelRect(cx + 2, cy + 18, 4, 1, '#8c4a3b');
+      }
+
+      if (customer.glasses) {
+        drawPixelRect(cx - 4, cy + 11, 6, 5, 'rgba(255,255,255,0.18)');
+        drawPixelRect(cx + 4, cy + 11, 6, 5, 'rgba(255,255,255,0.18)');
+        drawPixelRect(cx + 2, cy + 13, 2, 1, '#d49b4b');
+      }
+
+      // 6. 16-BIT ESPRESSO MACHINE (Center-Left on Counter)
+      const mx = 112;
+      const my = 72;
+
+      // Cup warmer top rail & cups
+      drawPixelRect(mx + 6, my - 4, 76, 2, '#bfa892');
+      drawPixelRect(mx + 14, my - 10, 8, 6, '#f4e6d4');
+      drawPixelRect(mx + 25, my - 10, 8, 6, '#d49b4b');
+
+      // Main Brushed Steel & Brass Chassis
+      drawPixelRect(mx, my, 88, 86, '#524b48');
+      drawPixelRect(mx + 2, my + 2, 84, 24, '#6e6561');
+      drawPixelRect(mx, my, 88, 3, '#d49b4b'); // brass trim
+
+      // Pressure Gauge (Manometer)
+      drawPixelRect(mx + 12, my + 7, 14, 14, '#241a15');
+      drawPixelRect(mx + 14, my + 9, 10, 10, '#f4e6d4');
+      // Needle moves during extraction
+      const needleX = state.isExtracting ? mx + 21 : mx + 16;
+      const needleY = state.isExtracting ? my + 11 : my + 16;
+      drawPixelRect(mx + 18, my + 13, 2, 2, '#1a1008');
+      drawPixelRect(needleX, needleY, 2, 2, '#d95b5b');
+
+      // Blinking LEDs & Digital Shot Clock on Machine
+      const ledBlink = Math.floor(t * 2) % 2 === 0;
+      drawPixelRect(mx + 34, my + 10, 4, 4, state.isExtracting ? '#68b878' : (ledBlink ? '#f5c76b' : '#8c6223'));
+      drawPixelRect(mx + 41, my + 10, 4, 4, state.temp >= 93 ? '#e06c53' : '#68b878');
+
+      // Mini LED screen on machine
+      drawPixelRect(mx + 52, my + 8, 26, 11, '#120d0a');
+      ctx.fillStyle = state.isExtracting ? '#7ed995' : '#f5c76b';
+      ctx.font = '7px monospace';
+      ctx.fillText(`${state.extractionTime.toFixed(1)}s`, mx + 54, my + 16);
+
+      // Recessed Extraction Alcove
+      drawPixelRect(mx + 14, my + 26, 62, 52, '#241c19');
+      drawPixelRect(mx + 16, my + 28, 58, 48, '#1a1412');
+
+      // Group Head & Animated Portafilter
+      drawPixelRect(mx + 34, my + 26, 22, 8, '#8c827d');
+      const lockOffset = Math.round((1 - state.portafilterLockAnim) * 6);
+      // Portafilter basket + handle
+      drawPixelRect(mx + 36, my + 34, 18, 6, '#3b3532');
+      drawPixelRect(mx + 12 + lockOffset, my + 35, 24, 4, '#2b1810'); // wooden handle
+      drawPixelRect(mx + 10 + lockOffset, my + 34, 4, 6, '#d49b4b'); // brass pommel
+
+      // Tamping animation feedback
+      if (state.tampAnimTimer > 0) {
+        state.tampAnimTimer -= 0.03;
+        const pressY = Math.sin(state.tampAnimTimer * Math.PI) * 4;
+        drawPixelRect(mx + 39, my + 28 + pressY, 12, 5, '#d49b4b');
+      }
+
+      // Steam Wand (Right side of machine)
+      drawPixelRect(mx + 70, my + 30, 3, 24, '#bfa892');
+      drawPixelRect(mx + 72, my + 54, 2, 6, '#d49b4b');
+
+      // Milk Pitcher during milk drinks
+      const currentRecipe = MENU_RECIPES[customer.drink];
+      if (currentRecipe && currentRecipe.usesMilk) {
+        drawPixelRect(mx + 65, my + 58, 13, 16, '#9ca3af');
+        drawPixelRect(mx + 67, my + 59, 9, 3, '#f4e6d4'); // steamed milk foam
+        drawPixelRect(mx + 78, my + 61, 3, 9, '#9ca3af'); // pitcher handle
+      }
+
+      // Drip Tray Grate
+      drawPixelRect(mx + 8, my + 78, 74, 8, '#7a716d');
+      for (let gx = mx + 12; gx < mx + 78; gx += 4) {
+        drawPixelRect(gx, my + 79, 2, 2, '#1a1412');
+      }
+
+      // 7. REAL-TIME "MOUSE-TAIL" ESPRESSO STREAM & CERAMIC CUP
+      const cupX = mx + 37;
+      const cupY = my + 60;
+
+      // Extraction Stream ("Cauda de Rato")
+      if (state.isExtracting) {
+        const streamColor = state.extractionTime < 6 ? '#3b1c0e' : (state.extractionTime > 31 ? '#d9a45b' : '#8c4b22');
+        const jitter = state.puckPrep === 'Pular' ? Math.round(Math.sin(t * 45) * 2) : 0;
+        // Double spout / naked portafilter converging stream
+        drawPixelRect(mx + 44 + jitter, my + 40, 2, 22, streamColor);
+        if (state.puckPrep === 'Pular') {
+          // Channeling stray spray!
+          drawPixelRect(mx + 40 - jitter, my + 43, 1, 16, '#b8763e');
+        }
+      }
+
+      // Ceramic Cup Body
+      drawPixelRect(cupX, cupY, 16, 16, '#f4e6d4');
+      drawPixelRect(cupX + 2, cupY + 16, 12, 2, '#bfa892'); // saucer
+      drawPixelRect(cupX + 16, cupY + 3, 4, 2, '#f4e6d4'); // handle
+      drawPixelRect(cupX + 19, cupY + 5, 2, 6, '#f4e6d4');
+      drawPixelRect(cupX + 16, cupY + 11, 4, 2, '#f4e6d4');
+
+      // Liquid & Tiger-Striped Crema inside/above Cup
+      const fillRatio = Math.min(1, state.extractedWeight / 42);
+      if (fillRatio > 0.05) {
+        const liquidH = Math.max(2, Math.round(fillRatio * 10));
+        const topY = cupY + 14 - liquidH;
+        // Rich dark espresso body
+        drawPixelRect(cupX + 2, topY, 12, liquidH, '#2e150b');
+        // Hazelnut Crema Layer on top
+        const cremaColor = state.grind === 'Grossa' ? '#9e754d' : '#c98236';
+        drawPixelRect(cupX + 2, topY, 12, 2, cremaColor);
+        // Tiger striping speckles for good extractions
+        if (state.grind === 'Fina' && state.puckPrep === 'WDT+Tamper') {
+          drawPixelRect(cupX + 4, topY, 2, 1, '#5e2c14');
+          drawPixelRect(cupX + 9, topY + 1, 2, 1, '#5e2c14');
+        }
+      }
+
+      // Rising Steam Wisps from Cup
+      if (state.hasExtracted || state.isExtracting) {
+        steamWisps.forEach((wisp, idx) => {
+          const wy = cupY - 4 - ((t * 10 + idx * 4) % 18);
+          const wx = cupX + 6 + Math.sin(t * 2.5 + wisp.phase) * 2.5;
+          const alpha = Math.max(0, 1 - (cupY - wy) / 20) * 0.45;
+          ctx.fillStyle = `rgba(244, 230, 212, ${alpha.toFixed(2)})`;
+          ctx.fillRect(Math.round(wx), Math.round(wy), 1, 2);
+        });
+      }
+
+      // 8. Foreground Warm Wooden Bar Counter
+      drawPixelRect(0, 158, PIXEL_W, 4, '#6e4733'); // brass/wood edge highlight
+      drawPixelRect(0, 162, PIXEL_W, 38, '#2b1b13');
+      for (let x = 0; x < PIXEL_W; x += 24) {
+        drawPixelRect(x, 162, 1, 38, '#1f130d');
+      }
+
+      // 9. Golden Pixel Particles on Supreme Recovery ("Extração Suprema")
+      if (state.supremeParticles.length > 0) {
+        state.supremeParticles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.012;
+          if (p.life > 0) {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+            ctx.globalAlpha = 1.0;
+          }
+        });
+        state.supremeParticles = state.supremeParticles.filter((p) => p.life > 0);
+      }
+
+      requestAnimationFrame(renderPixelScene);
+    }
+
+    /**
+     * ============================================================================
+     * 5. UI BINDINGS, WORKSTATION CONTROLS & EVALUATION LOGIC
+     * ============================================================================
+     */
+    const ui = {
+      customerCount: document.getElementById('ui-customer-count'),
+      hearts: document.getElementById('ui-hearts'),
+      hudTemp: document.getElementById('hud-temp'),
+      hudDose: document.getElementById('hud-dose'),
+      hudGrind: document.getElementById('hud-grind'),
+      supremeBanner: document.getElementById('supreme-banner'),
+      orderTicketPanel: document.getElementById('order-ticket-panel'),
+      customerBadge: document.getElementById('customer-badge'),
+      supremeOrderTag: document.getElementById('supreme-order-tag'),
+      customerName: document.getElementById('customer-name'),
+      orderDrinkName: document.getElementById('order-drink-name'),
+      customerDialogue: document.getElementById('customer-dialogue'),
+      orderNotes: document.getElementById('order-notes'),
+      selectComplement: document.getElementById('select-complement'),
+      grindFlowHint: document.getElementById('grind-flow-hint'),
+      puckStatusLabel: document.getElementById('puck-status-label'),
+      timerDisplay: document.getElementById('timer-display'),
+      yieldDisplay: document.getElementById('yield-display'),
+      ratioDisplay: document.getElementById('ratio-display'),
+      extractionBar: document.getElementById('extraction-bar'),
+      btnExtractToggle: document.getElementById('btn-extract-toggle'),
+      btnResetShot: document.getElementById('btn-reset-shot'),
+      milkContextHint: document.getElementById('milk-context-hint'),
+      btnServeDrink: document.getElementById('btn-serve-drink')
+    };
+
+    function renderHearts() {
+      ui.hearts.innerHTML = '';
+      for (let i = 0; i < state.maxReputation; i++) {
+        const filled = i < state.reputation;
+        const span = document.createElement('span');
+        span.className = `text-lg sm:text-xl transition-transform duration-200 ${filled ? 'text-rose-400 scale-100' : 'text-stone-700 scale-90'}`;
+        span.textContent = '♥';
+        ui.hearts.appendChild(span);
+      }
+    }
+
+    function updateHUD() {
+      ui.hudTemp.textContent = `${state.temp}°C`;
+      ui.hudDose.textContent = `${state.dose}g`;
+      ui.hudGrind.textContent = state.grind;
+
+      const flowHints = {
+        'Grossa': 'Rápido (Subextrai)',
+        'Média': 'Moderado (Lungo)',
+        'Fina': 'Ideal Espresso (1:2)',
+        'Extrafina': 'Lento (Superextrai)'
+      };
+      ui.grindFlowHint.textContent = flowHints[state.grind] || '';
+
+      const puckHints = {
+        'WDT+Tamper': { text: 'Nivelado sem canalização', cls: 'text-emerald-300' },
+        'Tamper': { text: 'Compactado (leve risco)', cls: 'text-amber-300' },
+        'Pular': { text: 'Alerta: Canalização severa!', cls: 'text-rose-400' }
+      };
+      ui.puckStatusLabel.textContent = puckHints[state.puckPrep].text;
+      ui.puckStatusLabel.className = `text-sm ${puckHints[state.puckPrep].cls}`;
+    }
+
+    function setupButtonGroup(groupId, stateKey, callback) {
+      const container = document.getElementById(groupId);
+      const buttons = container.querySelectorAll('button');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.ensureActiveOnInteraction();
+          updateAudioButtonUI();
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const rawVal = btn.getAttribute('data-val');
+          state[stateKey] = isNaN(Number(rawVal)) ? rawVal : Number(rawVal);
+          if (callback) callback(state[stateKey]);
+          updateHUD();
+        });
+      });
+    }
+
+    function syncWorkstationButtons() {
+      const syncGroup = (groupId, val) => {
+        const container = document.getElementById(groupId);
+        container.querySelectorAll('button').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-val') === String(val));
+        });
+      };
+      syncGroup('group-roast', state.roast);
+      syncGroup('group-temp', state.temp);
+      syncGroup('group-dose', state.dose);
+      syncGroup('group-grind', state.grind);
+      syncGroup('group-puck', state.puckPrep);
+      syncGroup('group-milk', state.milkMode);
+      ui.selectComplement.value = state.complement;
+      updateHUD();
+    }
+
+    function loadCustomer(index) {
+      state.customerIdx = index;
+      state.customerMood = 'neutral';
+      resetExtractionState();
+
+      const customer = CUSTOMER_ROSTER[index];
+      const recipe = MENU_RECIPES[customer.drink];
+
+      ui.customerCount.textContent = `${index + 1} / ${CUSTOMER_ROSTER.length}`;
+      ui.customerBadge.textContent = `Cliente #${index + 1}`;
+      ui.customerName.textContent = customer.name;
+      ui.orderDrinkName.textContent = customer.drink;
+      ui.customerDialogue.textContent = customer.dialogue;
+
+      if (recipe.isSupreme) {
+        ui.orderTicketPanel.classList.add('supreme-ticket');
+        ui.supremeOrderTag.classList.remove('hidden');
+      } else {
+        ui.orderTicketPanel.classList.remove('supreme-ticket');
+        ui.supremeOrderTag.classList.add('hidden');
+      }
+
+      ui.orderNotes.innerHTML = `<span>📋 <strong>Alvo técnico:</strong> ${recipe.hint}</span>`;
+      ui.milkContextHint.textContent = recipe.usesMilk
+        ? 'Obrigatório: escolha a textura do leite'
+        : 'Bebida sem leite (vaporização opcional)';
+
+      renderHearts();
+      updateHUD();
+    }
+
+    function resetExtractionState() {
+      if (state.extractionTimerId) {
+        clearInterval(state.extractionTimerId);
+        state.extractionTimerId = null;
+      }
+      audio.stopExtractionSound();
+      state.isExtracting = false;
+      state.extractionTime = 0;
+      state.extractedWeight = 0;
+      state.hasExtracted = false;
+
+      ui.timerDisplay.textContent = '0.0s';
+      ui.yieldDisplay.textContent = '0.0g';
+      ui.ratioDisplay.textContent = '1:0.0';
+      ui.extractionBar.style.width = '0%';
+      ui.btnExtractToggle.textContent = '▶ Iniciar Extração';
+      ui.btnExtractToggle.className = 'btn-extract-start flex-1 py-2.5 px-4 text-lg sm:text-xl font-bold tracking-wide cursor-pointer';
+      ui.btnServeDrink.disabled = true;
+    }
+
+    function toggleExtraction() {
+      audio.ensureActiveOnInteraction();
+      updateAudioButtonUI();
+
+      if (!state.isExtracting) {
+        // Start extraction
+        if (state.hasExtracted) {
+          resetExtractionState();
+        }
+        state.isExtracting = true;
+        state.portafilterLockAnim = 0;
+        setTimeout(() => { state.portafilterLockAnim = 1; }, 120);
+        audio.startExtractionSound();
+
+        ui.btnExtractToggle.textContent = '⏹ Parar Extração';
+        ui.btnExtractToggle.className = 'btn-extract-stop flex-1 py-2.5 px-4 text-lg sm:text-xl font-bold tracking-wide cursor-pointer';
+        ui.btnServeDrink.disabled = true;
+
+        const flowRate = getFlowRate();
+        state.extractionTimerId = setInterval(() => {
+          state.extractionTime += 0.1;
+          state.extractedWeight = state.extractionTime * flowRate;
+          const ratio = state.extractedWeight / state.dose;
+
+          ui.timerDisplay.textContent = `${state.extractionTime.toFixed(1)}s`;
+          ui.yieldDisplay.textContent = `${state.extractedWeight.toFixed(1)}g`;
+          ui.ratioDisplay.textContent = `1:${ratio.toFixed(1)}`;
+
+          const pct = Math.min(100, (state.extractionTime / 42) * 100);
+          ui.extractionBar.style.width = `${pct}%`;
+
+          // Auto-cutoff safety at 45s
+          if (state.extractionTime >= 45.0) {
+            toggleExtraction();
+          }
+        }, 100);
+      } else {
+        // Stop extraction
+        state.isExtracting = false;
+        state.hasExtracted = true;
+        if (state.extractionTimerId) {
+          clearInterval(state.extractionTimerId);
+          state.extractionTimerId = null;
+        }
+        audio.stopExtractionSound();
+
+        ui.btnExtractToggle.textContent = '▶ Extrair Novamente';
+        ui.btnExtractToggle.className = 'btn-extract-start flex-1 py-2.5 px-4 text-lg sm:text-xl font-bold tracking-wide cursor-pointer';
+        ui.btnServeDrink.disabled = false;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 6. TECHNICAL EVALUATION & SUPREME RECOVERY ("O ESPRESSO PERFEITO")
+     * ============================================================================
+     */
+    function evaluateAndServe() {
+      if (!state.hasExtracted || state.isExtracting) return;
+
+      audio.ensureActiveOnInteraction();
+      updateAudioButtonUI();
+
+      const customer = CUSTOMER_ROSTER[state.customerIdx];
+      const recipe = MENU_RECIPES[customer.drink];
+      const issues = [];
+      let checksPassed = 0;
+      const totalChecks = recipe.usesMilk ? 7 : 6;
+
+      // 1. Roast check
+      if (recipe.roasts.includes(state.roast)) {
+        checksPassed++;
+      } else {
+        issues.push(`Torra ${state.roast} fugiu do perfil esperado (${recipe.roasts.join(' ou ')}).`);
+      }
+
+      // 2. Temperature check
+      if (recipe.temps.includes(state.temp)) {
+        checksPassed++;
+      } else {
+        issues.push(`Temperatura da água (${state.temp}°C) desequilibrou a extração (ideal: ${recipe.temps.join('/')}°C).`);
+      }
+
+      // 3. Complement check
+      if (recipe.complements.includes(state.complement)) {
+        checksPassed++;
+      } else {
+        issues.push(`Complemento incorreto: usou "${state.complement}" em vez de ${recipe.complements.join(' ou ')}.`);
+      }
+
+      // 4. Dose check
+      if (recipe.doses.includes(state.dose)) {
+        checksPassed++;
+      } else {
+        issues.push(`Gramagem de ${state.dose}g incompatível com o filtro da receita (${recipe.doses.join('/')}g).`);
+      }
+
+      // 5. Grind check
+      if (recipe.grinds.includes(state.grind)) {
+        checksPassed++;
+      } else {
+        if (state.grind === 'Grossa') {
+          issues.push('Moagem grossa deixou a água passar rápido demais (subextração ácida e sem crema).');
+        } else if (state.grind === 'Extrafina') {
+          issues.push('Moagem extrafina travou o fluxo (superextração amarga e adstringente).');
+        } else {
+          issues.push(`Granulometria ${state.grind} fora da calibragem (${recipe.grinds.join('/')}).`);
+        }
+      }
+
+      // 6. Puck Prep + Extraction Time check
+      const t = Number(state.extractionTime.toFixed(1));
+      const puckOk = state.puckPrep === 'WDT+Tamper';
+      const timeOk = t >= recipe.minTime && t <= recipe.maxTime;
+
+      if (puckOk && timeOk) {
+        checksPassed++;
+      } else {
+        if (!puckOk) {
+          issues.push(state.puckPrep === 'Pular'
+            ? 'Canalização (channeling) severa por pular WDT e compactação!'
+            : 'Faltou distribuição WDT antes do tamper, causando leve canalização.');
+        }
+        if (t < recipe.minTime) {
+          issues.push(`Tempo curto (${t}s): bebida subextraída, notas salgadas/ácidas.`);
+        } else if (t > recipe.maxTime) {
+          issues.push(`Tempo longo (${t}s): bebida superextraída, finalização amarga.`);
+        }
+      }
+
+      // 7. Milk Steaming check (if drink uses milk)
+      if (recipe.usesMilk) {
+        if (recipe.milkModes.includes(state.milkMode)) {
+          checksPassed++;
+        } else if (state.milkMode === 'Queimada') {
+          issues.push('Leite superaquecido a 75°C com bolhas grossas (queimou a doçura natural).');
+        } else {
+          issues.push(`Textura de leite inadequada para ${customer.drink}.`);
+        }
+      }
+
+      const precisionPct = Math.round((checksPassed / totalChecks) * 100);
+      const isFlawless = issues.length === 0;
+
+      // Check Supreme Recipe ("O Espresso Perfeito") Recovery Condition!
+      // Triggers whenever the order is "O Espresso Perfeito" (OR when player nails 100% of "O Espresso Perfeito" parameters on an Espresso Clássico)
+      const nailedSupremeSpecs =
+        state.roast === 'Média' &&
+        state.temp === 93 &&
+        state.complement === 'Nenhum' &&
+        state.dose === 18 &&
+        state.grind === 'Fina' &&
+        state.puckPrep === 'WDT+Tamper' &&
+        t >= 27.0 && t <= 29.0;
+
+      const triggeredSupremeRecovery =
+        (recipe.isSupreme && isFlawless) ||
+        (customer.drink === 'Espresso Clássico' && nailedSupremeSpecs);
+
+      let recoveredCountNow = 0;
+      let sensoryProfile = 'Equilibrado & Aveludado';
+
+      if (triggeredSupremeRecovery) {
+        // SUPREME RECOVERY: Erase all previous errors & restore full reputation!
+        recoveredCountNow = state.errorsAccumulated;
+        state.errorsRecoveredTotal += recoveredCountNow;
+        state.errorsAccumulated = 0;
+        state.reputation = state.maxReputation;
+        state.customerMood = 'happy';
+        sensoryProfile = 'Supremo: Doçura & Crema Tigrada';
+
+        audio.playSupremeRecovery();
+        spawnSupremeParticles();
+        ui.supremeBanner.classList.remove('hidden');
+        setTimeout(() => ui.supremeBanner.classList.add('hidden'), 4500);
+      } else if (isFlawless) {
+        state.customerMood = 'happy';
+        sensoryProfile = recipe.usesMilk ? 'Cremoso & Doce' : 'Equilibrado & Crema Avelã';
+        audio.playBell();
+      } else {
+        // Penalize reputation
+        const penalty = precisionPct < 65 ? 1 : 1;
+        state.reputation = Math.max(0, state.reputation - penalty);
+        state.errorsAccumulated += 1;
+        state.customerMood = 'sad';
+        audio.playError();
+
+        if (t < recipe.minTime || state.grind === 'Grossa') {
+          sensoryProfile = 'Ácido / Subextraído';
+        } else if (t > recipe.maxTime || state.grind === 'Extrafina') {
+          sensoryProfile = 'Amargo / Superextraído';
+        } else if (state.milkMode === 'Queimada' && recipe.usesMilk) {
+          sensoryProfile = 'Leite Queimado / Bolhas';
+        } else {
+          sensoryProfile = 'Desequilibrado';
+        }
+      }
+
+      renderHearts();
+
+      // Record in shift history
+      state.history.push({
+        customer: customer.name,
+        drink: customer.drink,
+        precision: precisionPct,
+        sensory: sensoryProfile,
+        supreme: triggeredSupremeRecovery,
+        recoveredNow: recoveredCountNow
+      });
+
+      // Populate Feedback Modal
+      showFeedbackModal({
+        customer,
+        precisionPct,
+        isFlawless,
+        triggeredSupremeRecovery,
+        recoveredCountNow,
+        sensoryProfile,
+        issues,
+        t,
+        weight: state.extractedWeight.toFixed(1)
+      });
+    }
+
+    function showFeedbackModal(data) {
+      const modal = document.getElementById('modal-feedback');
+      const fbTitle = document.getElementById('fb-title');
+      const fbScore = document.getElementById('fb-score-badge');
+      const fbSupremeBox = document.getElementById('fb-supreme-box');
+      const fbSupremeText = document.getElementById('fb-supreme-text');
+      const fbSensoryDesc = document.getElementById('fb-sensory-desc');
+      const fbDetailsList = document.getElementById('fb-details-list');
+      const fbEmoji = document.getElementById('fb-reaction-emoji');
+      const fbQuote = document.getElementById('fb-customer-quote');
+      const btnNext = document.getElementById('btn-next-customer');
+
+      fbScore.textContent = `${data.precisionPct}%`;
+
+      if (data.triggeredSupremeRecovery) {
+        fbTitle.textContent = 'EXTRAÇÃO SUPREMA ALCANÇADA!';
+        fbScore.className = 'px-3 py-1 rounded-lg text-xl font-bold bg-amber-900 border border-amber-300 text-amber-200';
+        fbSupremeBox.classList.remove('hidden');
+        fbSupremeText.textContent = data.recoveredCountNow > 0
+          ? `Perfeição absoluta (${data.t}s / ${data.weight}g)! Você reverteu ${data.recoveredCountNow} erro(s) anterior(es) da partida e restaurou sua reputação para 5/5 corações!`
+          : `Perfeição absoluta (${data.t}s / ${data.weight}g)! Sua barra de desempenho permanece intacta no auge da maestria!`;
+        fbSensoryDesc.textContent = 'Diagnóstico Sensorial: Crema espessa e tigrada de avelã, doçura de caramelo tostado, acidez cítrica brilhante e retrogosto limpo e prolongado.';
+        fbEmoji.textContent = '🤩';
+        fbQuote.textContent = '"Simplesmente divino... Esse espresso apaga qualquer tropeço da noite."';
+      } else if (data.isFlawless) {
+        fbTitle.textContent = 'PREPARO IMPECÁVEL!';
+        fbScore.className = 'px-3 py-1 rounded-lg text-xl font-bold bg-emerald-950 border border-emerald-500 text-emerald-300';
+        fbSupremeBox.classList.add('hidden');
+        fbSensoryDesc.textContent = `Diagnóstico Sensorial: ${data.sensoryProfile}. Extração de ${data.t}s (${data.weight}g) com excelente harmonia na xícara.`;
+        fbEmoji.textContent = '😊';
+        fbQuote.textContent = '"Na medida certa! Exatamente o que eu precisava para esta noite chuvosa."';
+      } else {
+        fbTitle.textContent = 'DESVIO DE CALIBRAGEM';
+        fbScore.className = 'px-3 py-1 rounded-lg text-xl font-bold bg-rose-950 border border-rose-500 text-rose-300';
+        fbSupremeBox.classList.add('hidden');
+        fbSensoryDesc.textContent = `Diagnóstico Sensorial: ${data.sensoryProfile} (${data.t}s / ${data.weight}g). Você perdeu 1 coração de reputação.`;
+        fbEmoji.textContent = '😔';
+        fbQuote.textContent = '"Hmm... o sabor ficou um pouco desequilibrado desta vez."';
+      }
+
+      fbDetailsList.innerHTML = data.issues.length > 0
+        ? data.issues.map((item) => `<li>• ${item}</li>`).join('')
+        : '<li>• Todos os parâmetros técnicos (grão, temperatura, gramagem, moagem e extração) cravados!</li>';
+
+      const isShiftOver = state.reputation <= 0 || state.customerIdx >= CUSTOMER_ROSTER.length - 1;
+      btnNext.textContent = isShiftOver ? 'Ver Resumo Final do Turno →' : 'Próximo Cliente →';
+
+      modal.classList.remove('hidden');
+    }
+
+    function showFinalSummary() {
+      const modal = document.getElementById('modal-summary');
+      const sumTag = document.getElementById('sum-tag');
+      const sumTitle = document.getElementById('sum-title');
+      const sumPrecision = document.getElementById('sum-precision');
+      const sumSensory = document.getElementById('sum-sensory');
+      const sumRecovered = document.getElementById('sum-recovered');
+      const sumHistoryList = document.getElementById('sum-history-list');
+
+      const totalCups = state.history.length || 1;
+      const avgPrecision = Math.round(
+        state.history.reduce((acc, item) => acc + item.precision, 0) / totalCups
+      );
+
+      // Compute most frequent sensory profile
+      const counts = {};
+      state.history.forEach((h) => {
+        counts[h.sensory] = (counts[h.sensory] || 0) + 1;
+      });
+      const topSensory = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Equilibrado';
+
+      sumTag.textContent = state.reputation <= 0 ? 'Turno Encerrado por Reputação Zerada' : 'Turno Completo Concluído';
+      sumTitle.textContent = state.reputation <= 0 ? 'FIM DE EXPEDIENTE ANTECIPADO' : 'BALANÇO DA NOITE NA CAFETERIA';
+      sumPrecision.textContent = `${avgPrecision}%`;
+      sumSensory.textContent = topSensory;
+      sumRecovered.textContent = `${state.errorsRecoveredTotal}`;
+
+      sumHistoryList.innerHTML = state.history.map((item, idx) => `
+        <div class="flex items-center justify-between bg-black/40 border border-amber-900/40 rounded px-2.5 py-1.5">
+          <div>
+            <span class="text-amber-300 font-bold">#${idx + 1} ${item.drink}</span>
+            <span class="text-amber-200/70 text-sm block">${item.customer} — ${item.sensory}</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold ${item.precision === 100 ? 'text-emerald-300' : 'text-amber-200'}">${item.precision}%</span>
+            ${item.supreme ? `<span class="block text-xs text-amber-300">👑 Supremo (+${item.recoveredNow} rev.)</span>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function updateAudioButtonUI() {
+      const icon = document.getElementById('audio-icon');
+      const label = document.getElementById('audio-label');
+      if (audio.isEnabled) {
+        icon.textContent = '🎧';
+        label.textContent = 'Som Lo-Fi: ON';
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = 'Som Lo-Fi: OFF';
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. INITIALIZATION & EVENT LISTENERS
+     * ============================================================================
+     */
+    window.addEventListener('load', () => {
+      setupButtonGroup('group-roast', 'roast', () => audio.playSwitchClick());
+      setupButtonGroup('group-temp', 'temp', () => audio.playSwitchClick());
+      setupButtonGroup('group-dose', 'dose', () => audio.playSwitchClick());
+      setupButtonGroup('group-grind', 'grind', () => {
+        audio.playGrind();
+      });
+      setupButtonGroup('group-puck', 'puckPrep', (val) => {
+        state.tampAnimTimer = 1.0;
+        audio.playPuckPrep(val);
+      });
+      setupButtonGroup('group-milk', 'milkMode', () => {
+        audio.playSteam();
+      });
+
+      ui.selectComplement.addEventListener('change', (e) => {
+        audio.ensureActiveOnInteraction();
+        updateAudioButtonUI();
+        state.complement = e.target.value;
+      });
+
+      ui.btnExtractToggle.addEventListener('click', toggleExtraction);
+
+      ui.btnResetShot.addEventListener('click', () => {
+        audio.ensureActiveOnInteraction();
+        updateAudioButtonUI();
+        resetExtractionState();
+      });
+
+      ui.btnServeDrink.addEventListener('click', evaluateAndServe);
+
+      document.getElementById('btn-next-customer').addEventListener('click', () => {
+        document.getElementById('modal-feedback').classList.add('hidden');
+        if (state.reputation <= 0 || state.customerIdx >= CUSTOMER_ROSTER.length - 1) {
+          showFinalSummary();
+        } else {
+          loadCustomer(state.customerIdx + 1);
+        }
+      });
+
+      document.getElementById('btn-restart-shift').addEventListener('click', () => {
+        document.getElementById('modal-summary').classList.add('hidden');
+        state.reputation = state.maxReputation;
+        state.errorsAccumulated = 0;
+        state.errorsRecoveredTotal = 0;
+        state.history = [];
+        state.roast = 'Média';
+        state.temp = 93;
+        state.complement = 'Nenhum';
+        state.dose = 18;
+        state.grind = 'Fina';
+        state.puckPrep = 'WDT+Tamper';
+        state.milkMode = 'Microespuma';
+        syncWorkstationButtons();
+        loadCustomer(0);
+      });
+
+      document.getElementById('btn-audio-toggle').addEventListener('click', () => {
+        audio.toggle();
+        updateAudioButtonUI();
+      });
+
+      document.getElementById('btn-toggle-guide').addEventListener('click', () => {
+        document.getElementById('modal-guide').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-close-guide').addEventListener('click', () => {
+        document.getElementById('modal-guide').classList.add('hidden');
+      });
+
+      // Start first customer & start 16-bit Canvas loop
+      loadCustomer(0);
+      requestAnimationFrame(renderPixelScene);
+    });
+  </script>
+</body>
+</html>
