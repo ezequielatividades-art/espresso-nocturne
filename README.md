@@ -2,7 +2,6 @@
 
 Simulador técnico de café espresso em pixel art 16-bit, ambientado em uma cafeteria intimista durante uma noite chuvosa.
 
-![Capa do Espresso Nocturne](capa.png)
 
 ## O turno
 
